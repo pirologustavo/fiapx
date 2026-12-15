@@ -48,7 +48,8 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         Assert.False(string.IsNullOrWhiteSpace(token?.AccessToken));
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token!.AccessToken);
         var list = await _client.GetAsync("/videos");
-        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.True(list.StatusCode == HttpStatusCode.OK,
+            $"GET /videos returned {(int)list.StatusCode}; WWW-Authenticate: {string.Join(",", list.Headers.WwwAuthenticate)}; body: {await list.Content.ReadAsStringAsync()}");
         Assert.Equal("[]", await list.Content.ReadAsStringAsync());
     }
 

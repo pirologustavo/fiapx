@@ -20,12 +20,18 @@ builder.Services.AddDbContext<AppDbContext>(o =>
 builder.Services.AddSingleton<VideoProcessor>();
 builder.Services.AddSingleton<FailureNotifier>();
 var jwtKey = builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key não configurada");
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o => o.TokenValidationParameters = new TokenValidationParameters
+var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)) { KeyId = "fiapx-signing-key" };
+builder.Services.AddSingleton(signingKey);
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
-    ValidateIssuer = true, ValidIssuer = builder.Configuration["Jwt:Issuer"],
-    ValidateAudience = true, ValidAudience = builder.Configuration["Jwt:Audience"],
-    ValidateIssuerSigningKey = true, IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-    ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(30)
+    o.MapInboundClaims = false;
+    o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true, ValidIssuer = builder.Configuration["Jwt:Issuer"],
+        ValidateAudience = true, ValidAudience = builder.Configuration["Jwt:Audience"],
+        ValidateIssuerSigningKey = true, IssuerSigningKey = signingKey,
+        ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(30)
+    };
 });
 builder.Services.AddAuthorization();
 builder.Services.AddHealthChecks();
@@ -54,13 +60,12 @@ app.MapPost("/auth/register", async (RegisterRequest request, AppDbContext db) =
     db.Users.Add(user); await db.SaveChangesAsync();
     return Results.Created("/auth/login", new { user.Id, user.Email });
 });
-app.MapPost("/auth/login", async (LoginRequest request, AppDbContext db, IConfiguration config) =>
+app.MapPost("/auth/login", async (LoginRequest request, AppDbContext db, IConfiguration config, SymmetricSecurityKey signingKey) =>
 {
     var user = await db.Users.SingleOrDefaultAsync(x => x.Email == request.Email.Trim().ToLowerInvariant());
     if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash)) return Results.Unauthorized();
     var claims = new[] { new Claim("user_id", user.Id.ToString()), new Claim(JwtRegisteredClaimNames.Email, user.Email) };
-    var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]!));
-    var token = new JwtSecurityToken(config["Jwt:Issuer"], config["Jwt:Audience"], claims, expires: DateTime.UtcNow.AddHours(8), signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+    var token = new JwtSecurityToken(config["Jwt:Issuer"], config["Jwt:Audience"], claims, expires: DateTime.UtcNow.AddHours(8), signingCredentials: new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256));
     return Results.Ok(new { access_token = new JwtSecurityTokenHandler().WriteToken(token), expires_in = 28800 });
 });
 app.MapPost("/videos", async (HttpRequest request, ClaimsPrincipal principal, AppDbContext db, IConfiguration config) =>
