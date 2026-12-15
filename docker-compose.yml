@@ -32,7 +32,8 @@ services:
     build:
       context: .
       dockerfile: src/FiapX.Api/Dockerfile
-    command: ["worker/FiapX.Worker.dll"]
+    working_dir: /app/worker
+    command: ["FiapX.Worker.dll"]
     environment:
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=fiapx;Username=fiapx;Password=fiapx-local
       Smtp__Host: mailpit
