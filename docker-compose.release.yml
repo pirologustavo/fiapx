@@ -1,0 +1,71 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: fiapx
+      POSTGRES_USER: fiapx
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fiapx-local}
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fiapx -d fiapx"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  api:
+    image: ghcr.io/pirologustavo/fiapx-api:${IMAGE_TAG:-latest}
+    pull_policy: always
+    environment:
+      ConnectionStrings__Database: Host=postgres;Port=5432;Database=fiapx;Username=fiapx;Password=${POSTGRES_PASSWORD:-fiapx-local}
+      Jwt__Key: ${JWT_KEY:?Defina JWT_KEY antes de subir o ambiente}
+      Smtp__Host: mailpit
+      Smtp__Port: 1025
+      Smtp__From: fiapx@localhost
+    ports: ["8081:8080"]
+    volumes: ["video_data:/data"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+  worker:
+    image: ghcr.io/pirologustavo/fiapx-worker:${IMAGE_TAG:-latest}
+    pull_policy: always
+    command: ["worker/FiapX.Worker.dll"]
+    environment:
+      ConnectionStrings__Database: Host=postgres;Port=5432;Database=fiapx;Username=fiapx;Password=${POSTGRES_PASSWORD:-fiapx-local}
+      Smtp__Host: mailpit
+      Smtp__Port: 1025
+      Smtp__From: fiapx@localhost
+      Storage__Uploads: /data/uploads
+      Storage__Outputs: /data/outputs
+      ASPNETCORE_URLS: http://+:8080
+    expose: ["8080"]
+    volumes: ["video_data:/data"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8026:8025"]
+    expose: ["1025"]
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    ports: ["9091:9090"]
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    depends_on: [api, worker]
+  grafana:
+    image: grafana/grafana:11.5.2
+    ports: ["3001:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana-datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+    depends_on: [prometheus]
+volumes:
+  postgres_data:
+  video_data:
+  grafana_data:
