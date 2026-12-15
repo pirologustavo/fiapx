@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../FiapX.Api/FiapX.Api.csproj" />
+    <ProjectReference Include="../FiapX.Application/FiapX.Application.csproj" />
+    <ProjectReference Include="../FiapX.Infrastructure/FiapX.Infrastructure.csproj" />
     <PackageReference Include="prometheus-net.AspNetCore" Version="8.2.1" />
   </ItemGroup>
 </Project>

@@ -1,11 +1,9 @@
-using FiapX.Api;
-using Microsoft.EntityFrameworkCore;
+using FiapX.Infrastructure;
+using FiapX.Worker;
 using Prometheus;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("Database")));
-builder.Services.AddSingleton<VideoProcessor>();
-builder.Services.AddSingleton<FailureNotifier>();
+builder.Services.AddFiapXInfrastructure(builder.Configuration);
 builder.Services.AddHostedService<VideoWorker>();
 builder.Services.AddHealthChecks();
 var app = builder.Build();

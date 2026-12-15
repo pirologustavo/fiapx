@@ -1,4 +1,7 @@
 using FiapX.Api;
+using FiapX.Application.Abstractions;
+using FiapX.Infrastructure.Notifications;
+using FiapX.Infrastructure.Processing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;

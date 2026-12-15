@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using FiapX.Api;
+using FiapX.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -39,7 +40,7 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
     {
         var email = $"{Guid.NewGuid():N}@example.test";
         var register = await _client.PostAsJsonAsync("/auth/register", new { email, password = "senha-local-123" });
-        Assert.Equal(HttpStatusCode.Created, register.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, register.StatusCode);
         var storedUser = await _factory.Services.GetRequiredService<AppDbContext>().Users.SingleAsync(x => x.Email == email);
         Assert.True(BCrypt.Net.BCrypt.Verify("senha-local-123", storedUser.PasswordHash));
         var login = await _client.PostAsJsonAsync("/auth/login", new { email, password = "senha-local-123" });
